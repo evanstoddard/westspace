@@ -148,4 +148,6 @@ NCS: runs through `nrfutil toolchain-manager launch --shell`, or
     westspace list [--json]
 
 Prints the targets and configs from `westspace.yml`, marking the default target
-and each default config. `--json` emits the same information for scripts.
+and each default config. `--json` emits the same information for scripts, plus
+any `x-` extension keys (see [configuration](configuration.md#extension-keys)).
+Each target's `configs` maps the config name to that config's `x-` keys.

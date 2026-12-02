@@ -53,6 +53,11 @@ def _emit_text(cfg: config.Config) -> None:
             print(f"    - {cfg_name}{tag}")
 
 
+def _extensions(data: dict) -> dict:
+    """Return the x- extension keys of *data*, which westspace passes through unread."""
+    return {key: value for key, value in data.items() if key.startswith("x-")}
+
+
 def _emit_json(ws: workspace.Workspace, cfg: config.Config) -> None:
     payload = {
         "workspace": str(ws.root),
@@ -60,13 +65,18 @@ def _emit_json(ws: workspace.Workspace, cfg: config.Config) -> None:
         "flavor": "ncs" if cfg.is_ncs else "vanilla",
         "ncs_version": cfg.ncs_version if cfg.is_ncs else None,
         "default_target": cfg.resolve_default_target(),
+        **_extensions(cfg.data),
         "targets": {
             name: {
                 "source": target.get("source"),
                 "board": target.get("board"),
                 "sysbuild": bool(target.get("sysbuild", False)),
                 "default_config": config.default_config(target),
-                "configs": list((target.get("configs") or {}).keys()),
+                **_extensions(target),
+                "configs": {
+                    cfg_name: _extensions(conf or {})
+                    for cfg_name, conf in (target.get("configs") or {}).items()
+                },
             }
             for name, target in cfg.targets.items()
         },

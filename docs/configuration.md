@@ -67,6 +67,19 @@ Resolution when a command takes `TARGET[:CONFIG]`:
 - config: the `:CONFIG` part, else the target's `default_config`, else a config
   named `default`
 
+## Extension keys
+
+Any key starting with `x-` is allowed on the top level, a target or a config.
+westspace ignores it and `westspace list --json` passes it through, so other
+tools can keep their own data in `westspace.yml`. Every other key stays strictly
+validated, so a typo in a real key still fails.
+
+    targets:
+      app:
+        configs:
+          release:
+            x-tiers: [pr, main]
+
 ## Vanilla example
 
     # yaml-language-server: $schema=https://github.com/evanstoddard/westspace/westspace.schema.json
