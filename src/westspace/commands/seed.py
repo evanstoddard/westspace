@@ -6,7 +6,13 @@ workspace, so it works as ``west update --path-cache DIR``: clones come from
 DIR, and only revisions missing from it are fetched. In a Docker build, the
 source workspace can be a directory holding just those two files.
 
-Re-running refreshes DIR (``west init`` is skipped once ``.west/`` exists).
+By default seed then stores each tag-pinned project's tag in DIR. West clones
+from the cache copy tags, and west's smart fetch skips a revision that is a
+local tag, so consumers do not fetch tag revisions again. ``--no-pin-tags``
+turns this off; ``--update-args`` replaces the ``west update`` arguments.
+
+Re-running refreshes DIR (``west init`` is skipped once ``.west/`` exists),
+including tags that moved upstream.
 The toolchain must already be installed (``westspace toolchain`` for NCS).
 Manifests that import other files from their own repository are not supported:
 only the manifest file itself is copied.
@@ -14,16 +20,22 @@ only the manifest file itself is copied.
 
 import argparse
 import logging
+import re
+import shlex
 import shutil
 from pathlib import Path
 
-from .. import config, nrfutil, pyenv, west, workspace
+from .. import config, nrfutil, process, pyenv, west, workspace
 from ..errors import ConfigError, ToolNotFoundError, UsageError, WestspaceError
 
 log = logging.getLogger("westspace")
 
 NAME = "seed"
 HELP = "Populate a directory with the manifest's projects, for use as a west cache"
+
+# A revision that may be a commit; those are never tags, so never pinned.
+SHA_RE = re.compile(r"^[0-9a-fA-F]{7,40}$")
+LIST_FORMAT = "{name}\t{path}\t{revision}\t{url}"
 
 
 def configure(parser: argparse.ArgumentParser) -> None:
@@ -32,6 +44,18 @@ def configure(parser: argparse.ArgumentParser) -> None:
         metavar="DIR",
         type=Path,
         help="directory to seed; created if missing, refreshed if seeded before",
+    )
+    parser.add_argument(
+        "--update-args",
+        metavar="ARGS",
+        help="arguments for 'west update', replacing the default "
+        f"{shlex.join(west.UPDATE_ARGS)!r} ('' passes none)",
+    )
+    parser.add_argument(
+        "--no-pin-tags",
+        dest="pin_tags",
+        action="store_false",
+        help="do not store each tag-pinned project's tag in DIR",
     )
 
 
@@ -57,9 +81,34 @@ def run(args: argparse.Namespace) -> int:
     runner = _runner(seeded, cfg)
     if not seeded.is_initialized:
         runner.init(cfg.manifest_dir, cfg.manifest_file)
-    runner.update()
+    runner.update(None if args.update_args is None else shlex.split(args.update_args))
+    if args.pin_tags:
+        _pin_tags(runner, dest)
     log.info("seeded: %s", dest)
     return 0
+
+
+def _pin_tags(runner: west.WestRunner, dest: Path) -> None:
+    """Store refs/tags/<revision> in each project whose revision is a tag upstream.
+
+    The fetch is forced so a refresh follows a moved tag. A branch revision has
+    no such tag upstream; its fetch fails and the project is skipped.
+    """
+    listing = runner.run("list", "-f", LIST_FORMAT, capture=True).stdout
+    for line in listing.splitlines():
+        name, path, revision, url = line.split("\t")
+        if name == "manifest" or not url or SHA_RE.match(revision):
+            continue
+        ref = f"refs/tags/{revision}"
+        proc = process.run(
+            ["git", "-C", dest / path, "fetch", "-q", "--depth", "1", "--", url, f"+{ref}:{ref}"],
+            check=False,
+            capture=True,
+        )
+        if proc.returncode == 0:
+            log.info("pinned tag %s in %s", revision, name)
+        else:
+            log.debug("%s: %s is not a tag upstream; not pinned", name, revision)
 
 
 def _runner(seeded: workspace.Workspace, cfg: config.Config) -> west.WestRunner:

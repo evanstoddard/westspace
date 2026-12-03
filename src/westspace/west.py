@@ -38,9 +38,9 @@ class WestRunner:
     def init(self, manifest_dir: str, manifest_file: str) -> None:
         self.run("init", "-l", "--mf", manifest_file, manifest_dir)
 
-    def update(self, *extra: str, cache: Path | None = None) -> None:
-        """Run ``west update``; *cache* is passed as ``--path-cache``."""
-        argv = ["update", *(extra or UPDATE_ARGS)]
+    def update(self, args: Sequence[str] | None = None, *, cache: Path | None = None) -> None:
+        """Run ``west update`` with *args* (None: UPDATE_ARGS); *cache* is passed as ``--path-cache``."""
+        argv = ["update", *(UPDATE_ARGS if args is None else args)]
         if cache is not None:
             argv += ["--path-cache", str(cache)]
         self.run(*argv)
