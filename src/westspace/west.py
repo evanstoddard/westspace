@@ -16,7 +16,7 @@ from pathlib import Path
 
 from . import nrfutil, process, pyenv, toolsdir
 from .config import Config
-from .errors import ConfigError
+from .errors import ConfigError, WestspaceError
 from .workspace import Workspace
 
 log = logging.getLogger("westspace")
@@ -122,3 +122,25 @@ def runner_for(cfg: Config, ws: Workspace, *, nrfutil_path: str | None = None) -
         argv_prefix=[str(pyenv.executable(ws.venv_dir, "west"))],
         env=toolsdir.zephyr_sdk_env(ws),
     )
+
+
+def zephyr_path(cfg: Config, ws: Workspace) -> Path | None:
+    """Where ``west list`` puts the zephyr project, or ``None`` if west cannot say.
+
+    Builds its own runner: ``runner_for`` reads ``ws.zephyr_dir`` (vanilla SDK env),
+    which calls this.
+    """
+    if cfg.is_ncs:
+        if not cfg.ncs_version:
+            return None
+        prefix = [*nrfutil.launch_prefix(nrfutil.locate() or "nrfutil", cfg.ncs_version), "west"]
+    else:
+        prefix = [str(pyenv.executable(ws.venv_dir, "west"))]
+    runner = WestRunner(root=ws.root, argv_prefix=prefix)
+    try:
+        listing = runner.run("list", "-f", "{abspath}", "zephyr", capture=True)
+    except WestspaceError as exc:
+        log.debug("west list zephyr failed: %s", exc)
+        return None
+    path = listing.stdout.strip()
+    return Path(path) if path else None

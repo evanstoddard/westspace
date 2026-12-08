@@ -6,6 +6,7 @@ A *workspace* is the directory tree rooted at the one containing ``westspace.yml
 
 import configparser
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 
 from .errors import WorkspaceNotFoundError
@@ -28,13 +29,27 @@ class Workspace:
     def venv_dir(self) -> Path:
         return self.root / ".venv"
 
-    @property
+    @cached_property
     def zephyr_dir(self) -> Path:
+        """The zephyr project: ``zephyr.base`` from ``.west/config``, else ``west list``.
+
+        Falls back to ``<root>/zephyr`` before init or when west cannot answer.
+        """
+        parser = self._west_config()
+        base = parser.get("zephyr", "base", fallback="") if parser else ""
+        if base:
+            return self.root / base
+        if self.is_initialized:
+            from . import config, west  # west imports this module
+
+            found = west.zephyr_path(config.load(self.config_path), self)
+            if found is not None:
+                return found
         return self.root / "zephyr"
 
     @property
     def modules_dir(self) -> Path:
-        return self.root / "modules"
+        return self.zephyr_dir.parent / "modules"
 
     @property
     def is_initialized(self) -> bool:
@@ -45,18 +60,25 @@ class Workspace:
 
         Returns ``None`` when the file is missing or unreadable.
         """
+        parser = self._west_config()
+        if parser is None:
+            return None
+        return (
+            parser.get("manifest", "path", fallback=""),
+            parser.get("manifest", "file", fallback="west.yml"),
+        )
+
+    def _west_config(self) -> configparser.ConfigParser | None:
+        """``.west/config`` parsed, or ``None`` when missing or unreadable."""
         config_file = self.west_dir / "config"
         if not config_file.is_file():
             return None
         parser = configparser.ConfigParser()
         try:
             parser.read(config_file)
-            return (
-                parser.get("manifest", "path", fallback=""),
-                parser.get("manifest", "file", fallback="west.yml"),
-            )
         except configparser.Error:
             return None
+        return parser
 
 
 def find(start: Path | None = None, *, search_parents: bool = True) -> Workspace:
