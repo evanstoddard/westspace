@@ -24,8 +24,8 @@ def configure(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--all",
         action="store_true",
-        help="also remove .west/, fetched west projects (zephyr/, modules/, ...) "
-        "and the workspace venv",
+        help="also remove .west/, fetched west projects (zephyr/, modules/, ...; "
+        "under a path-prefix such as deps/ too) and the workspace venv",
     )
     parser.add_argument(
         "--yes",
@@ -54,6 +54,7 @@ def run(args: argparse.Namespace) -> int:
         _confirm(present)
 
     _remove_present(present)
+    _prune_empty_parents(ws.root, present)
     log.info("workspace reset; run 'westspace init' to rebuild it")
     return 0
 
@@ -132,6 +133,20 @@ def _confirm(paths: list[Path]) -> None:
         raise WestspaceError("not an interactive terminal; pass --yes to confirm") from None
     if reply.strip().lower() not in ("y", "yes"):
         raise WestspaceError("aborted")
+
+
+def _prune_empty_parents(root: Path, removed: list[Path]) -> None:
+    """Remove directories left empty below *root*, such as a ``path-prefix`` ``deps/``."""
+    root = root.resolve()
+    for path in removed:
+        parent = path.resolve().parent
+        while parent != root and root in parent.parents:
+            try:
+                parent.rmdir()
+            except OSError:
+                break
+            log.info("removing %s", parent)
+            parent = parent.parent
 
 
 def _remove_present(paths: list[Path]) -> None:
