@@ -2,7 +2,8 @@
 
 Vanilla: a subprocess with the workspace ``.venv`` on ``PATH``, ``VIRTUAL_ENV``
 and ``ZEPHYR_BASE`` set. NCS: ``nrfutil toolchain-manager launch`` for the
-configured NCS version (``--shell`` when no command is given).
+configured NCS version (``--shell`` when no command is given), with ``ZEPHYR_BASE``
+set. ``ZEPHYR_BASE`` is wherever west put zephyr, e.g. ``deps/zephyr``.
 """
 
 import argparse
@@ -36,7 +37,7 @@ def run(args: argparse.Namespace) -> int:
 
     if cfg.is_ncs:
         argv = _ncs_argv(cfg, ws, command)
-        env = None
+        env = _ncs_env(ws)
     else:
         _require_venv(ws)
         argv = command or [_shell()]
@@ -64,6 +65,13 @@ def _vanilla_env(ws: workspace.Workspace) -> dict:
         env["ZEPHYR_BASE"] = str(ws.zephyr_dir)
     env["WESTSPACE_LAUNCH"] = "1"
     return env
+
+
+def _ncs_env(ws: workspace.Workspace) -> dict | None:
+    """``os.environ`` plus ``ZEPHYR_BASE``; nrfutil passes it through but never sets it."""
+    if not ws.zephyr_dir.is_dir():
+        return None
+    return {**os.environ, "ZEPHYR_BASE": str(ws.zephyr_dir)}
 
 
 def _ncs_argv(
