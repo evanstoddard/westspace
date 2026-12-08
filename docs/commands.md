@@ -13,7 +13,7 @@ Environment variables:
 | Variable | Purpose |
 |----------|---------|
 | `WESTSPACE_CACHE` | Default for `--cache` (see `init`). |
-| `WESTSPACE_TOOLS_DIR` | Install every tool under this directory instead of `$HOME`: `bin/nrfutil`, `nrfutil/` (exported as `NRFUTIL_HOME`), `ncs/` (NCS toolchains), and `zephyr-sdk/` (Zephyr SDKs; the one matching `zephyr/SDK_VERSION` is exported as `ZEPHYR_SDK_INSTALL_DIR`). Use it for images run under a different `$HOME` or user, such as GitHub Actions container jobs. |
+| `WESTSPACE_TOOLS_DIR` | Install every tool under this directory instead of `$HOME`: `bin/nrfutil`, `nrfutil/` (exported as `NRFUTIL_HOME`), `ncs/` (NCS toolchains), and `zephyr-sdk/` (Zephyr SDKs; the one matching zephyr's `SDK_VERSION` is exported as `ZEPHYR_SDK_INSTALL_DIR`). Use it for images run under a different `$HOME` or user, such as GitHub Actions container jobs. |
 
 For how `TARGET[:CONFIG]` resolves, see "Targets and configs" in
 [configuration.md](configuration.md).
@@ -61,7 +61,7 @@ NCS: `nrfutil`, its plugins, and `nrfutil toolchain-manager install` for
 `ncs.version`. No manifest is needed.
 
 Vanilla: `west packages pip --install` and `west sdk install` in an existing
-workspace, because the SDK version comes from the checked-out `zephyr/`. A
+workspace, because the SDK version comes from the checked-out zephyr. A
 directory made by `seed` qualifies, so an image can run
 `westspace seed DIR` and then `westspace -C DIR toolchain`.
 
@@ -128,7 +128,8 @@ Without `--all`: removes the build directory for the named target and config, or
 for every target and config if none is named.
 
 With `--all`: also removes `.west/`, the `.venv`, and every fetched west project
-(`zephyr/`, `modules/`, and so on). Source files and `westspace.yml` are kept.
+(`zephyr/`, `modules/`, and so on, or under a `path-prefix` such as `deps/`, along
+with the directories that leaves empty). Source files and `westspace.yml` are kept.
 It prompts unless `--yes`, and requires `--yes` when stdin is not a terminal.
 
 ## launch
@@ -141,7 +142,10 @@ Vanilla: the `.venv` is first on `PATH`, with `VIRTUAL_ENV` and `ZEPHYR_BASE`
 set.
 
 NCS: runs through `nrfutil toolchain-manager launch --shell`, or
-`nrfutil toolchain-manager launch -- COMMAND`.
+`nrfutil toolchain-manager launch -- COMMAND`, with `ZEPHYR_BASE` set.
+
+`ZEPHYR_BASE` is where west put zephyr: `zephyr.base` from `.west/config`, else
+`west list zephyr`, so a manifest that imports it under `deps/` works.
 
 ## list
 

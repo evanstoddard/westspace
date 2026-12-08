@@ -6,7 +6,7 @@ a bare file (e.g. in a Docker build that only has ``westspace.yml``).
 
 Vanilla: runs ``west packages pip --install`` and ``west sdk install`` in an
 existing workspace, since the SDK version comes from the checked-out
-``zephyr/``. A directory made by ``westspace seed`` works, so an image can seed
+zephyr. A directory made by ``westspace seed`` works, so an image can seed
 first and then install the SDK from the seed.
 
 Without a file, the workspace's ``westspace.yml`` is used.
@@ -53,7 +53,7 @@ def run(args: argparse.Namespace) -> int:
 
     if ws is None or not ws.zephyr_dir.is_dir():
         raise UsageError(
-            f"{cfg.path}: vanilla reads the SDK version from zephyr/, so it needs "
+            f"{cfg.path}: vanilla reads the SDK version from zephyr, so it needs "
             "a checked-out workspace; run 'westspace seed DIR' and then "
             "'westspace -C DIR toolchain'"
         )

@@ -41,7 +41,7 @@ def zephyr_sdk_base() -> Path | None:
 
 
 def zephyr_sdk_dir(ws: Workspace) -> Path | None:
-    """The installed SDK matching *ws*'s ``zephyr/SDK_VERSION``, if any.
+    """The installed SDK matching *ws*'s zephyr ``SDK_VERSION``, if any.
 
     Zephyr finds the SDK through a CMake package registry under ``$HOME``;
     exporting this as ``ZEPHYR_SDK_INSTALL_DIR`` works without it.
